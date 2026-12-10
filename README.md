@@ -1,111 +1,39 @@
-## Hierarchical Causal Models (HCM)
+# Hierarchical Causal Models
 
-Hierarchical Causal Models (HCM) is a Python library for creating and analyzing hierarchical causal models. This library allows you to define nodes, edges, unit nodes, subunit nodes, and sizes, and provides functionality for sampling data and estimating effects.
+This repository contains the earlier HCM implementation and its original examples. For **the experiments and figures in the Project STAR paper**, use the [AI-vidence reproduction README](https://github.com/AI-vidence/hierarchicalcausalmodels/blob/main/README.md). This branch does not contain the STAR data, the STAR exporter, or the paper's factor evaluator.
 
-## Installation
+## Reproduce the paper
 
-To install the HCM library, follow these steps:
+The paper is [Scalable and Versatile Identification for Hierarchical Structural Causal Models: A New Look at Project STAR](https://arxiv.org/abs/2608.24500). Its historical code and saved results are available in a separate checkout:
 
-### Prerequisites   
-
-- Python 3.13 or higher
-- `uv` (fast Python package installer)
-
-### Steps
-
-1. **Clone the repository**:
-    ```bash
-    git clone https://github.com/janisaiad/hierarchicalcausalmodels
-    cd hierarchicalcausalmodels
-    ```
-
-2. **Install uv**:
-    If you don't have `uv` installed, you can install it using the official installer:
-    ```bash
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    ```
-    Or using pip:
-    ```bash
-    pip install uv
-    ```
-
-3. **Create and activate virtual environment**:
-    Create a virtual environment and activate it:
-    ```bash
-    uv venv
-    source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-    ```
-
-4. **Install the package in editable mode**:
-    Install the package and its dependencies:
-    ```bash
-    uv pip install -e .
-    ```
-
-Alternatively, you can use `uv` to run commands directly without activating the virtual environment:
 ```bash
-uv run python your_script.py
+git clone https://github.com/AI-vidence/hierarchicalcausalmodels.git hcm-paper
+cd hcm-paper
+git switch --detach 448377413c2593ca6458db0a774583fb96089b3d
+uv sync --python 3.13
+PYTHONPATH=examples/STAR uv run --no-sync python examples/STAR/star_export_lingam_bic_gaussian_artifacts.py
 ```
 
+Use Linux for the paper checkout's CUDA-oriented dependency specification. The STAR exporter itself uses NumPy. It writes results into its checkout, so keep an untouched copy of the [historical receipt](https://github.com/AI-vidence/hierarchicalcausalmodels/blob/448377413c2593ca6458db0a774583fb96089b3d/examples/STAR/results/star_lingam_bic_gaussian_artifacts/ExactBIC_outcome_M/meta.json) for comparison. Follow the linked reproducibility guide for synthetic runs, graph generation, figures, and Table 5 checks.
 
+The archived run matches the rounded Mathematics estimate, 36.80, but uses Gaussian score summaries while [§5.5 of the paper](https://arxiv.org/html/2608.24500v1#S5.SS5) describes a two-component mixture. The archived output is not verification of the mixture result. Compare both intervention means and audit the fitted factors before making a claim about the numerical estimate.
 
+## Run the legacy examples in this repository
 
-
-
-
-
-## Usage
-
-Here is a basic example of how to use the HCM library:
-
-```python
-import numpy as np
+```bash
+git clone https://github.com/janisaiad/hierarchicalcausalmodels.git hcm-legacy
+cd hcm-legacy
+uv sync --python 3.13
+uv run --no-sync python - <<'PY'
 from hierarchicalcausalmodels.models.HSCM import HSCM
-from scipy.stats import norm
-
-# Define the nodes, edges, unit nodes, subunit nodes, and sizes
-nodes = ["a", "b", "c", "d", "e"]
-edges = [("a", "b"), ("a", "c"), ("b", "c"), ("c", "d"), ("b", "d"), ("d", "e"), ("b", "e")]
-unit_nodes = ["a", "b", "c", "e"]
-subunit_nodes = ["d", "b"]
-sizes = [3, 2]
-
-# Define the additive functions
-additive_functions = {
-    "a": {},
-    "b": {"a": lambda a: a * 0.1},
-    "c": {"a": lambda a: a * 0.1, "b": lambda b: np.mean(np.array(list(b))) * 0.1},
-    "d": {"b": lambda b: b * 0.1, "c": lambda c: c * 0.1},
-    "e": {"d": lambda d: np.mean(np.array(list(d))) * 0.1, "b": lambda b: np.mean(np.array(list(b))) * 0.1}
-}
-
-# Define the randomness
-randomness = {
-    "a": lambda x: norm.ppf(x, 0, 1),
-    "b": lambda x: norm.ppf(x, 0, 1),
-    "c": lambda x: norm.ppf(x, 0, 1),
-    "d": lambda x: norm.ppf(x, 0, 1),
-    "e": lambda x: norm.ppf(x, 0, 1)
-}
-
-# Create an instance of the HSCM class
-hscm = HSCM(nodes, edges, unit_nodes, subunit_nodes, sizes, node_functions={})
-hscm.additive_model(additive_functions, randomness)
-
-# Sample data
-sampled_data = hscm.sample_data()
-
-def print_sampled_data(sampled_data):
-    for key in sampled_data:
-        print(key, sampled_data[key])
-
-# Print the sampled data
-print_sampled_data(sampled_data)
-
-# Print the graph
-hscm.cgm.draw()
+model = HSCM({"a"}, set(), {"a"}, set(), [1], {"a": lambda _: 1.0}, {})
+assert model.sample_data() == {"a0": 1.0}
+print("HSCM smoke test passed")
+PY
 ```
+
+Python 3.13 is explicitly selected above for the legacy smoke test. This branch has no committed dependency lockfile. Save `uv pip freeze` when recording a run. The notebook collections under [data/table](data/table/) cover the earlier observational, intervention, and real-data examples. Use a notebook kernel from the environment above, with its working directory set to the notebook's directory. Some notebooks require data not tracked here. See [refs/hcm_former](refs/hcm_former/) for the Weinstein–Blei supplement notebooks, which are prior-work examples and not a rerun of this paper.
 
 ## License
 
-This project is licensed under the MIT License. See the `LICENSE` file for more details.
+[MIT](LICENSE).
